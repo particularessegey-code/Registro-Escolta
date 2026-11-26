@@ -461,7 +461,7 @@
           <div>
             <input type="text" id="cct" class="uppercase" maxlength="10" placeholder="31PPR0000T" autocomplete="off">
             <div class="hint">Formato: 31 + 3 letras + 4 números + 1 letra (10 caracteres)</div>
-            <div id="cctError" class="msg-error">Clave incorrecta. El formato debe ser: 31 seguido de 3 letras, 4 números y 1 letra (ej. 31PPR0299T).</div>
+            <div id="cctError" class="msg-error">Clave incorrecta. El formato debe ser: 31 seguido de 3 letras, 4 números y 1 letra (ej. 31PPR0099T).</div>
           </div>
           <button type="button" id="btnBuscar" class="btn btn-primary">Buscar escuela</button>
         </div>
@@ -574,9 +574,9 @@
       <h2>Registro completado</h2>
       <p>Tu participación ha sido registrada exitosamente en el sistema.</p>
       <p style="font-size:13px;color:var(--gris-claro);max-width:520px;margin:0 auto 24px">
-        <!--Los datos quedaron almacenados en la hoja <strong>REGISTRO ESCOLTAS</strong>
+        Los datos quedaron almacenados en la hoja <strong>REGISTRO ESCOLTAS</strong>
         con la marca de tiempo actual. Si necesitas consultar o corregir tu registro,
-        comunícate con tu visitador.-->
+        comunícate con tu visitador.
       </p>
       <!-- Contenedor condicional: aparece solo si la escuela tiene otro turno disponible -->
       <div id="otroTurnoDisponible" style="display:none;margin-bottom:20px">
@@ -845,18 +845,48 @@ function formatearFecha(fechaRaw){
   } catch(e){ return ''; }
 }
 
+/* ============================================================
+   Genera un resumen legible de los datos de un registro:
+   ej. "Modalidad Mixta: 4 hombres y 2 mujeres"
+   ============================================================ */
+function resumenRegistro(reg){
+  const partes = [];
+  if(reg && reg.modalidad){
+    partes.push('Modalidad <strong>' + reg.modalidad + '</strong>');
+  }
+  if(reg && (reg.hombres !== null && reg.hombres !== undefined && reg.hombres !== '')){
+    partes.push(String(reg.hombres) + ' ' + (parseInt(reg.hombres) === 1 ? 'hombre' : 'hombres'));
+  }
+  if(reg && (reg.mujeres !== null && reg.mujeres !== undefined && reg.mujeres !== '')){
+    partes.push(String(reg.mujeres) + ' ' + (parseInt(reg.mujeres) === 1 ? 'mujer' : 'mujeres'));
+  }
+  if(partes.length === 0) return '';
+  // Formato: "Modalidad MIXTA: 4 hombres y 2 mujeres"
+  if(partes.length >= 3){
+    return partes[0] + ': ' + partes[1] + ' y ' + partes[2];
+  }
+  return partes.join(' · ');
+}
+
 function mostrarAvisoYaRegistrado(registro, otroTurnoDisponible){
   const fechaTxt = formatearFecha(registro.fecha);
+  const resumen = resumenRegistro(registro);
+
   const texto =
     '<strong>Esta escuela ya tiene registrada su escolta' +
     (registro.turno ? ' del turno ' + registro.turno : '') + '</strong>' +
     (fechaTxt ? ' el ' + fechaTxt + '.' : '.') +
     ' Cada escuela solo puede registrar una participación por turno.' +
+    (resumen ? '<br><br>' +
+      '<div style="background:#FFFDF8;border:1px solid var(--borde);border-radius:6px;padding:12px 16px;margin-top:10px;text-align:left">' +
+        '<div style="font-size:11px;color:var(--gris-claro);text-transform:uppercase;letter-spacing:0.6px;margin-bottom:4px">Datos del registro</div>' +
+        resumen +
+      '</div>' : '') +
     (otroTurnoDisponible
       ? ' <br><br>Esta escuela tiene otro turno (<strong>' + otroTurnoDisponible +
         '</strong>) que aún no ha sido registrado. Si vas a registrar la escolta de ese turno, '
         + 'selecciónalo arriba.'
-      : ' <br><br>Si crees que esto es un error, comunícate con tu visitador.');
+      : ' <br><br>Si necesitas corregir estos datos, comunícate con tu visitador indicando la información de arriba.');
   $yaRegistradoAlert.innerHTML = texto;
   $yaRegistradoAlert.style.display = 'block';
 }
@@ -888,7 +918,9 @@ function renderTurnoSelector(resultados){
       ? '<span class="turno-badge">Ya registrado</span>'
       : '';
     const extraTxt = yaRegistrado
-      ? 'Registrado el ' + formatearFecha(yaRegistrado.fecha)
+      ? (resumenRegistro(yaRegistrado)
+          ? resumenRegistro(yaRegistrado).replace(/<\/?strong>/g,'') + ' · ' + formatearFecha(yaRegistrado.fecha)
+          : 'Registrado el ' + formatearFecha(yaRegistrado.fecha))
       : 'Visitador: ' + esc.visitador;
 
     card.innerHTML =
