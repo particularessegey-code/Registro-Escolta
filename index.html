@@ -385,6 +385,62 @@
   .alert-error{background:#FDF2F2;color:var(--error);border-left:4px solid var(--error)}
   .alert-success{background:#F0FAF3;color:var(--exito);border-left:4px solid var(--exito)}
   .alert-info{background:#F5EFE6;color:var(--guinda-dark);border-left:4px solid var(--dorado)}
+  .alert-warning{background:#FFF8E1;color:#8A6D00;border-left:4px solid #E0A800}
+  /* ====== AVISO DE CIERRE DE CAPTURA ====== */
+  #cierreCaptura{
+    display:none;
+    text-align:center;
+    padding:60px 30px;
+    background:linear-gradient(135deg,var(--crema) 0%,#F5EFE6 100%);
+  }
+  #cierreCaptura.show{display:block;animation:fadeIn 0.5s ease}
+  #cierreCaptura .cierre-icon{
+    width:80px;height:80px;
+    background:var(--guinda);
+    color:#fff;
+    border-radius:50%;
+    margin:0 auto 24px;
+    display:flex;align-items:center;justify-content:center;
+    font-size:38px;
+    box-shadow:0 6px 18px rgba(123,30,37,0.3);
+  }
+  #cierreCaptura h2{
+    font-family:'Marcellus',serif;
+    color:var(--guinda-dark);
+    font-size:28px;
+    margin-bottom:12px;
+    font-weight:400;
+  }
+  #cierreCaptura p{
+    color:var(--gris-claro);
+    max-width:560px;
+    margin:0 auto 16px;
+    font-size:15px;
+    line-height:1.7;
+  }
+  #cierreCaptura .fecha-cierre{
+    display:inline-block;
+    background:#fff;
+    border:2px solid var(--dorado);
+    border-radius:8px;
+    padding:10px 22px;
+    margin:14px 0 20px;
+    font-family:'Marcellus',serif;
+    color:var(--guinda-dark);
+    font-size:17px;
+  }
+  /* Aviso preventivo (banner superior antes del cierre) */
+  #avisoPreventivo{
+    display:none;
+    background:linear-gradient(90deg,#FFF3CD 0%,#FFEBA8 100%);
+    color:#8A6D00;
+    padding:12px 20px;
+    text-align:center;
+    font-size:14px;
+    border-bottom:3px solid #E0A800;
+  }
+  #avisoPreventivo.show{display:block;animation:fadeIn 0.4s ease}
+  #avisoPreventivo strong{color:#5A4400}
   /* ====== LOADING ====== */
   .loader{
     display:inline-block;
@@ -444,7 +500,19 @@
   </div>
 </header>
 
-<main class="container">
+<!-- Aviso preventivo: aparece los últimos DIAS_AVISO_PREVENTIVO días antes del cierre -->
+<div id="avisoPreventivo"></div>
+
+<!-- Aviso de cierre: reemplaza todo el formulario cuando ya pasó la fecha de cierre -->
+<div id="cierreCaptura">
+  <div class="cierre-icon">&#8987;</div>
+  <h2>Captura de registros finalizada</h2>
+  <div class="fecha-cierre" id="cierreFecha"></div>
+  <p>El periodo de registro del Concurso de Escoltas ha concluido. Ya no es posible registrar participaciones desde este formulario.</p>
+  <p>Si tu escuela no alcanzó a registrarse o necesitas alguna aclaración, comunícate con el <strong>Departamento de Escuelas Particulares</strong>.</p>
+</div>
+
+<main class="container" id="mainContainer">
 
   <!-- ====== SECCIÓN 1: BÚSQUEDA POR CCT ====== -->
   <div class="card">
@@ -461,7 +529,7 @@
           <div>
             <input type="text" id="cct" class="uppercase" maxlength="10" placeholder="31PPR0000T" autocomplete="off">
             <div class="hint">Formato: 31 + 3 letras + 4 números + 1 letra (10 caracteres)</div>
-            <div id="cctError" class="msg-error">Clave incorrecta. El formato debe ser: 31 seguido de 3 letras, 4 números y 1 letra (ej. 31PPR0099T).</div>
+            <div id="cctError" class="msg-error">Clave incorrecta. El formato debe ser: 31 seguido de 3 letras, 4 números y 1 letra (ej. 31PPR0000T).</div>
           </div>
           <button type="button" id="btnBuscar" class="btn btn-primary">Buscar escuela</button>
         </div>
@@ -598,10 +666,26 @@
 
 <script>
 /* ============================================================
-   CONFIGURACIÓN
+   CONFIGURACIÓN — edita estos valores para reutilizar el formulario
+   el próximo año u otra edición.
    ============================================================ */
+
 // REEMPLAZA esta URL con la URL de tu Web App de Google Apps Script
 const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxlpiTKn614rmFwiWvDfdtF73_QBBxH_cG5GljF9gltWA0KpnrtEEBKxJym1AYFlc5RQQ/exec";
+
+// FECHA DE CIERRE DE CAPTURA.
+// Formato: 'YYYY-MM-DDTHH:MM:SS-06:00' (hora de México, UTC-6).
+// Después de esta fecha, el formulario se bloquea y muestra un aviso.
+//
+// Para el próximo año: cambia solo esta línea y vuelve a publicar en GitHub Pages.
+// Ejemplos:
+//   Cierre 2 de diciembre de 2027 a las 23:59:  '2027-12-02T23:59:59-06:00'
+//   Cierre 1 de diciembre de 2027 a las 18:00:  '2027-12-01T18:00:00-06:00'
+const FECHA_CIERRE_CAPTURA = new Date('2026-12-02T23:59:59-06:00');
+
+// Días antes del cierre en los que se muestra un aviso preventivo amarillo.
+// Pon 0 (cero) si no quieres aviso preventivo.
+const DIAS_AVISO_PREVENTIVO = 7;
 
 /* ============================================================
    ESTADO
@@ -993,6 +1077,71 @@ function _setTestState(s){
 if(typeof window !== 'undefined') window._setTestState = _setTestState;
 
 /* ============================================================
+   VALIDACIÓN DE CIERRE DE CAPTURA
+   Se ejecuta al cargar la página. Compara la fecha actual con
+   FECHA_CIERRE_CAPTURA (definida al inicio del script).
+   - Si ya pasó: oculta todo el formulario y muestra el aviso de cierre.
+   - Si faltan pocos días (DIAS_AVISO_PREVENTIVO): muestra un banner
+     amarillo sobre el formulario.
+   ============================================================ */
+const MESES_ES = ['enero','febrero','marzo','abril','mayo','junio',
+                  'julio','agosto','septiembre','octubre','noviembre','diciembre'];
+
+function formatearFechaCierreES(fecha){
+  if(!(fecha instanceof Date) || isNaN(fecha.getTime())) return '';
+  // Ajuste a zona horaria de México (UTC-6) para mostrar la fecha correcta
+  const offsetMs = -6 * 60 * 60 * 1000;
+  const local = new Date(fecha.getTime() + offsetMs);
+  const dia = local.getUTCDate();
+  const mes = MESES_ES[local.getUTCMonth()];
+  const anio = local.getUTCFullYear();
+  const hh = String(local.getUTCHours()).padStart(2,'0');
+  const mm = String(local.getUTCMinutes()).padStart(2,'0');
+  return dia + ' de ' + mes + ' de ' + anio + ' a las ' + hh + ':' + mm + ' (hora de México)';
+}
+
+function verificarCierreCaptura(){
+  // Modo test: si la URL contiene ?testCierre=1, forzar el aviso de cierre.
+  // Útil para verificar cómo se verá el día del cierre sin esperar a que llegue.
+  const paramsTest = new URLSearchParams(window.location.search);
+  const forzarCierre = paramsTest.get('testCierre') === '1';
+
+  const ahora = new Date();
+  const cerrado = forzarCierre || (FECHA_CIERRE_CAPTURA && ahora > FECHA_CIERRE_CAPTURA);
+
+  if(cerrado){
+    // Mostrar aviso de cierre y ocultar el formulario completo
+    const fechaTxt = formatearFechaCierreES(FECHA_CIERRE_CAPTURA);
+    document.getElementById('cierreFecha').textContent = fechaTxt;
+    document.getElementById('cierreCaptura').classList.add('show');
+    document.getElementById('mainContainer').style.display = 'none';
+    // También ocultar el aviso preventivo si estaba visible
+    document.getElementById('avisoPreventivo').classList.remove('show');
+    return true; // captura cerrada
+  }
+
+  // Aviso preventivo: si faltan DIAS_AVISO_PREVENTIVO días o menos
+  if(FECHA_CIERRE_CAPTURA && DIAS_AVISO_PREVENTIVO > 0){
+    const diasRestantesMs = FECHA_CIERRE_CAPTURA.getTime() - ahora.getTime();
+    const diasRestantes = Math.ceil(diasRestantesMs / (24*60*60*1000));
+    if(diasRestantes > 0 && diasRestantes <= DIAS_AVISO_PREVENTIVO){
+      const fechaTxt = formatearFechaCierreES(FECHA_CIERRE_CAPTURA);
+      const $aviso = document.getElementById('avisoPreventivo');
+      $aviso.innerHTML =
+        '<strong>Atención:</strong> El registro cierra el ' + fechaTxt + '. ' +
+        'Quedan aproximadamente <strong>' + diasRestantes + ' ' +
+        (diasRestantes === 1 ? 'día' : 'días') + '</strong> para inscribir a tu escolta. ' +
+        'No dejes tu registro para el último momento.';
+      $aviso.classList.add('show');
+    }
+  }
+  return false; // captura abierta
+}
+
+// Ejecutar la verificación al cargar la página
+verificarCierreCaptura();
+
+/* ============================================================
    MODALIDAD Y PARTICIPANTES
    ============================================================ */
 $modalidadCards.forEach(card => {
@@ -1146,6 +1295,14 @@ function enviarRegistro(){
         // Si el backend reporta duplicado (caso raro: registraron entre
         // tu búsqueda y tu envío), mostrar el error en vez de la confirmación
         mostrarConfirmacion();
+      } else if(data.capturaCerrada){
+        // El backend rechazó porque la captura ya cerró.
+        // Mostrar el aviso de cierre y ocultar el formulario.
+        const fechaTxt = formatearFechaCierreES(FECHA_CIERRE_CAPTURA);
+        document.getElementById('cierreFecha').textContent = fechaTxt;
+        document.getElementById('cierreCaptura').classList.add('show');
+        document.getElementById('mainContainer').style.display = 'none';
+        window.scrollTo({top:0, behavior:'smooth'});
       } else {
         // Detectar si el rechazo fue por duplicado para mostrar aviso especial
         const msg = (data.mensaje || 'Ocurrió un error al guardar el registro.').toLowerCase();
